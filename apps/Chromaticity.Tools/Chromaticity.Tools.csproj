@@ -2,7 +2,8 @@
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
-    <PackageReference Include="Avalonia.Controls.DataGrid" Version="$(AvaloniaVersion)" />
+    <!-- DataGrid has a separate release cycle from Avalonia. -->
+    <PackageReference Include="Avalonia.Controls.DataGrid" Version="12.1.2" />
     <AvaloniaResource Include="Assets/**" />
     <EmbeddedResource Include="TranslationCatalog.json" />
     <ProjectReference Include="../../src/ChromaticityDotNet/ChromaticityDotNet.csproj" />

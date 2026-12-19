@@ -9,14 +9,19 @@
   <link rel="preload" id="webassembly">
   <script type="importmap"></script>
   <link rel="stylesheet" href="app.css">
-  <script type="module" src="main#[.{fingerprint}].js"></script>
+  <script type="module">
+    import './language.js';
+    import './startup.js';
+    import './main.js';
+  </script>
+  <script type="module">import './library-version.js';</script>
   <link rel="icon" href="/favicon.ico?v=2" sizes="16x16 32x32">
   <link rel="icon" type="image/png" href="/assets/app-icon.png?v=2" sizes="256x256">
   <link rel="apple-touch-icon" href="/assets/app-icon.png?v=2">
 </head>
 <body class="tool-page" data-tool="wavelength">
   <nav aria-label="项目链接" data-i18n-attribute="aria-label" data-en="Project links">
-    <a class="brand" href="/" aria-label="ChromaticityDotNet 首页" data-i18n-attribute="aria-label" data-en="ChromaticityDotNet home"><img src="/assets/app-icon.png?v=2" width="32" height="32" alt=""><span>ChromaticityDotNet</span></a>
+    <a class="brand" href="/" aria-label="ChromaticityDotNet 首页" data-i18n-attribute="aria-label" data-en="ChromaticityDotNet home"><img src="/assets/app-icon.png?v=2" width="32" height="32" alt=""><span>ChromaticityDotNet</span><small class="library-version"></small></a>
     <div class="header-actions">
     <label class="language-picker" for="system-language">系统语言Language
       <select class="language-select" id="system-language">
@@ -29,19 +34,19 @@
     <a href="/tools/CIE-DATA-NOTICE.md" data-en="Data sources and licenses">数据来源与许可</a></div>
   </nav>
   <nav class="tools-nav" aria-label="色彩工具" data-i18n-attribute="aria-label" data-en="Color tools">
-    <a data-tool="spectrum" href="/tools/spectrum.html" target="_blank" rel="noopener" data-en="01 Spectral color calculation and color inconstancy analysis">01 光谱颜色值计算及不恒常性分析</a>
-    <a data-tool="difference" href="/tools/difference.html" target="_blank" rel="noopener" data-en="02 Color difference">02 色差计算</a>
-    <a data-tool="conversion" href="/tools/conversion.html" target="_blank" rel="noopener" data-en="03 Color conversion">03 颜色转换</a>
-    <a data-tool="illuminant" href="/tools/illuminant.html" target="_blank" rel="noopener" data-en="04 Standard illuminants">04 标准光源查询</a>
-    <a data-tool="grades" href="/tools/grades.html" target="_blank" rel="noopener" data-en="05 Color difference rating chart">05 色差评级色卡</a>
-    <a data-tool="wavelength" href="/tools/wavelength.html" target="_blank" rel="noopener" data-en="06 Dominant and complementary wavelengths">06 主波长与补色波长计算</a>
-    <a data-tool="metamerism" href="/tools/metamerism.html" target="_blank" rel="noopener" data-en="07 Textile metamerism evaluation">07 纺织品同色异谱评价</a>
+    <a data-tool="spectrum" href="/tools/spectrum.html" data-en="01 Spectral color calculation and color inconstancy analysis">01 光谱颜色值计算及不恒常性分析</a>
+    <a data-tool="difference" href="/tools/difference.html" data-en="02 Color difference">02 色差计算</a>
+    <a data-tool="conversion" href="/tools/conversion.html" data-en="03 Color conversion">03 颜色转换</a>
+    <a data-tool="illuminant" href="/tools/illuminant.html" data-en="04 Standard illuminants">04 标准光源查询</a>
+    <a data-tool="grades" href="/tools/grades.html" data-en="05 Color difference rating chart">05 色差评级色卡</a>
+    <a data-tool="wavelength" href="/tools/wavelength.html" data-en="06 Dominant and complementary wavelengths">06 主波长与补色波长计算</a>
+    <a data-tool="metamerism" href="/tools/metamerism.html" data-en="07 Textile metamerism evaluation">07 纺织品同色异谱评价</a>
   </nav>
   <div id="out">
     <main class="avalonia-splash loading">
       <img class="loading-icon" src="/assets/app-icon.png?v=2" width="64" height="64" alt="">
       <h1 id="loading-heading">正在启动工具</h1>
-      <p id="loading-message" data-en="The first visit downloads runtime components; later visits can reuse cached files. Each tab still needs to initialize. Please wait.">首次使用需下载运行组件，后续打开可复用缓存。每个标签页仍需初始化，请稍候。</p>
+      <p id="loading-message" data-en="The first tool initializes this tab. Switch tools in the navigation bar to reuse it and keep your inputs and results.">当前标签页只需初始化一次。使用上方导航切换工具，可保留各工具的输入和结果。</p>
       <div class="loading-progress">
         <div class="loading-progress-heading"><span id="loading-stage" role="status">正在读取运行配置</span><span id="loading-percent">0%</span></div>
         <progress id="loading-progress" value="0" max="100" aria-label="运行资源加载进度（按资源数）"></progress>

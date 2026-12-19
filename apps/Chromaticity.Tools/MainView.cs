@@ -18,23 +18,45 @@ public sealed partial class MainView : UserControl
 {
     private static readonly IBrush Muted = Brush.Parse("#666666");
     private readonly IResultDownloader? _downloader;
+    private readonly Dictionary<string, ScrollViewer> _pages = new();
 
     public MainView(IResultDownloader? downloader = null, string tool = "spectrum")
     {
         _downloader = downloader;
-        var content = new StackPanel { Name = "ToolPageContent", Spacing = 22, Margin = new Thickness(28, 24), HorizontalAlignment = HorizontalAlignment.Stretch };
-        content.Children.Add(tool switch
+        if (!ShowTool(tool)) ShowTool("spectrum");
+    }
+
+    // Keep one view per visited tool. Only the active view participates in layout
+    // and receives language changes. Each owns its inputs, results and scroll position.
+    public bool ShowTool(string tool)
+    {
+        if (!_pages.TryGetValue(tool, out var page))
         {
-            "difference" => DifferencePage(),
-            "conversion" => ConversionPage(),
-            "illuminant" => IlluminantPage(),
-            "grades" => ColorGradePage(),
-            "wavelength" => WavelengthPage(),
-            "metamerism" => TextileMetamerismPage(),
-            _ => SpectrumPage()
-        });
+            var view = tool switch
+            {
+                "spectrum" => SpectrumPage(),
+                "difference" => DifferencePage(),
+                "conversion" => ConversionPage(),
+                "illuminant" => IlluminantPage(),
+                "grades" => ColorGradePage(),
+                "wavelength" => WavelengthPage(),
+                "metamerism" => TextileMetamerismPage(),
+                _ => null
+            };
+            if (view is null) return false;
+            page = WrapPage(view);
+            _pages.Add(tool, page);
+        }
+        Content = page;
+        return true;
+    }
+
+    private static ScrollViewer WrapPage(Control view)
+    {
+        var content = new StackPanel { Name = "ToolPageContent", Spacing = 22, Margin = new Thickness(28, 24), HorizontalAlignment = HorizontalAlignment.Stretch };
+        content.Children.Add(view);
         content.Children.Add(Note($"ChromaticityDotNet v{LibraryInfo.Version} · 代码 MIT · CIE 数据 CC BY-SA 4.0\n波长保留两位小数，Duv 保留六位小数，其他计算保留四位小数。参考白点由光源光谱与所选观察者积分得到。色块仅为屏幕近似，不能代替仪器测量。"));
-        Content = new ScrollViewer
+        return new ScrollViewer
         {
             Content = content, Background = Brush.Parse("#F5F5F5"), HorizontalContentAlignment = HorizontalAlignment.Stretch,
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
@@ -505,8 +527,8 @@ public sealed partial class MainView : UserControl
     {
         private CalculationTable? _table;
         private readonly TextBlock _status = Note("输入数据后，计算结果将在这里显示。");
-        private readonly DataGrid _grid = new() { IsReadOnly = true, AutoGenerateColumns = false, Height = 350, RowHeight = 32, IsVisible = false, GridLinesVisibility = DataGridGridLinesVisibility.Horizontal };
-        private readonly StackPanel _samples = new() { Spacing = 16, IsVisible = false };
+        private readonly StackPanel _results = new() { Spacing = 16, IsVisible = false };
+        private DataGrid? _grid;
         private readonly bool _sampleCards;
         private readonly bool _differencePreviews;
         private readonly Func<CalculationTable, Control>? _renderResult;
@@ -521,7 +543,6 @@ public sealed partial class MainView : UserControl
             _differencePreviews = differencePreviews;
             _renderResult = renderResult;
             _successMessage = successMessage;
-            if (differencePreviews) { _grid.Name = "DifferenceResultsTable"; _grid.RowHeight = 56; _grid.FrozenColumnCount = 1; }
             if (allowExport)
             {
                 _copy = Button("复制结果", () => { }); _save = Button("下载 CSV", () => { });
@@ -566,7 +587,7 @@ public sealed partial class MainView : UserControl
             }
             var content = Stack(Text(title, 20, true));
             if (settings is not null) content.Children.Add(settings);
-            content.Children.Add(_status); content.Children.Add(_grid); content.Children.Add(_samples);
+            content.Children.Add(_status); content.Children.Add(_results);
             if (_copy is not null && _save is not null) content.Children.Add(Actions(_copy, _save));
             Child = content;
             Background = Brushes.White; Padding = new Thickness(24); CornerRadius = new CornerRadius(8);
@@ -575,8 +596,10 @@ public sealed partial class MainView : UserControl
 
         public void Invalidate()
         {
-            _samples.Children.Clear(); _samples.IsVisible = false;
-            _table = null; _grid.ItemsSource = null; _grid.IsVisible = false;
+            _table = null;
+            _results.IsVisible = false;
+            if (_grid is null) _results.Children.Clear();
+            else _grid.ItemsSource = null;
             if (_copy is not null) _copy.IsEnabled = false;
             if (_save is not null) _save.IsEnabled = false;
             _status.Foreground = Muted; _status.FontWeight = FontWeight.Normal; _status.Text = "数据或条件已更新，请点击计算。";
@@ -594,16 +617,26 @@ public sealed partial class MainView : UserControl
                 var table = calculate();
                 if (_renderResult is not null)
                 {
-                    _samples.Children.Add(_renderResult(table));
-                    _samples.IsVisible = true;
+                    _results.Children.Add(_renderResult(table));
                 }
                 else if (_sampleCards)
                 {
-                    foreach (var row in table.Rows) _samples.Children.Add(SampleCard(table.Headers, row));
-                    _samples.IsVisible = true;
+                    foreach (var row in table.Rows) _results.Children.Add(SampleCard(table.Headers, row));
                 }
                 else
                 {
+                    // Only tabular results need a grid. Keep it for subsequent calculations.
+                    if (_grid is null)
+                    {
+                        _grid = new DataGrid
+                        {
+                            IsReadOnly = true, AutoGenerateColumns = false, Height = 350,
+                            RowHeight = _differencePreviews ? 56 : 32,
+                            GridLinesVisibility = DataGridGridLinesVisibility.Horizontal
+                        };
+                        if (_differencePreviews) { _grid.Name = "DifferenceResultsTable"; _grid.FrozenColumnCount = 1; }
+                        _results.Children.Add(_grid);
+                    }
                     _grid.Columns.Clear();
                     for (var i = 0; i < table.Headers.Length; i++)
                     {
@@ -638,8 +671,9 @@ public sealed partial class MainView : UserControl
                             })
                         });
                     }
-                    _grid.ItemsSource = table.Rows; _grid.IsVisible = true;
+                    _grid.ItemsSource = table.Rows;
                 }
+                _results.IsVisible = true;
                 _table = _copy is not null ? table : null;
                 if (_copy is not null) _copy.IsEnabled = true;
                 if (_save is not null) _save.IsEnabled = true;

@@ -1,15 +1,55 @@
 import { getLanguage, getToolName, onLanguageChange } from './language.js';
 import { createStartupProgress } from './startup.js';
-const toolNames = ['spectrum', 'difference', 'conversion', 'illuminant', 'grades', 'wavelength', 'metamerism'];
-const requestedTool = document.body.dataset.tool;
-const tool = toolNames.includes(requestedTool) ? requestedTool : 'spectrum';
-document.title = `${getToolName(tool)} · ChromaticityDotNet`;
-for (const link of document.querySelectorAll('.tools-nav a')) {
-    if (link.dataset.tool === tool) link.setAttribute('aria-current', 'page');
+
+const links = [...document.querySelectorAll('.tools-nav a[data-tool]')];
+const navigation = new AbortController();
+let program;
+let activeLink;
+
+function selectTool(link) {
+    const tool = link.dataset.tool;
+    if (program && !program.ShowTool(tool)) return false;
+    activeLink?.removeAttribute('aria-current');
+    activeLink = link;
+    link.setAttribute('aria-current', 'page');
+    document.body.dataset.tool = tool;
+    document.title = `${getToolName(tool)} · ChromaticityDotNet`;
+    return true;
 }
+
+function navigate(event) {
+    const link = event.currentTarget;
+    // Keep normal browser behaviour for opening another tab or window.
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey ||
+        event.shiftKey || event.altKey || link.origin !== location.origin) return;
+    if (link !== activeLink) {
+        if (!selectTool(link)) return;
+        history.pushState(null, '', link.href);
+    }
+    event.preventDefault();
+}
+
+for (const link of links) {
+    // Pages serves clean URLs. Local static servers need the physical .html paths.
+    if (!location.pathname.endsWith('.html')) link.pathname = link.pathname.replace(/\.html$/, '');
+    link.addEventListener('click', navigate, { signal: navigation.signal });
+}
+selectTool(links.find(link => link.dataset.tool === document.body.dataset.tool) ?? links[0]);
+window.addEventListener('popstate', () => {
+    const link = links.find(link => link.pathname === location.pathname);
+    if (link && link !== activeLink && !selectTool(link)) location.reload();
+}, { signal: navigation.signal });
 
 const startup = createStartupProgress();
 try {
+    // Fetch through the SDK import map, but let Avalonia evaluate the module
+    // only once the .NET runtime is available.
+    if (import.meta.resolve) {
+        const preload = document.createElement('link');
+        preload.rel = 'modulepreload';
+        preload.href = import.meta.resolve('./_content/Avalonia.Browser/avalonia.js');
+        document.head.append(preload);
+    }
     const { dotnet } = await import('./_framework/dotnet.js');
     const runtime = await dotnet.withDiagnosticTracing(false)
         .withOnConfigLoaded(config => startup.configLoaded(config))
@@ -32,11 +72,16 @@ try {
     });
     const assembly = runtime.getConfig().mainAssemblyName;
     const exports = await runtime.getAssemblyExports(assembly);
+    // Users can change tools during the initial download or while runMain starts.
+    const tool = activeLink.dataset.tool;
     await runtime.runMain(assembly, [tool, getLanguage()]);
-    exports.Program.SetLanguage(getLanguage());
-    onLanguageChange(value => exports.Program.SetLanguage(value));
+    program = exports.Program;
+    if (tool !== activeLink.dataset.tool) program.ShowTool(activeLink.dataset.tool);
+    program.SetLanguage(getLanguage());
+    onLanguageChange(value => program.SetLanguage(value));
     startup.complete();
 } catch (error) {
+    navigation.abort();
     console.error('Chromaticity startup failed', error);
     startup.fail(error);
 }

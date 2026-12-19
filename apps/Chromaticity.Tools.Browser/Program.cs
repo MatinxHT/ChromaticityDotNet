@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Browser;
+using Avalonia.Controls.ApplicationLifetimes;
 using Chromaticity.Tools;
 using Chromaticity.Tools.Services;
 using System.Runtime.InteropServices.JavaScript;
@@ -15,6 +16,11 @@ internal sealed partial class Program
 
     [JSExport]
     public static void SetLanguage(string language) => UiLanguage.Set(language);
+
+    [JSExport]
+    public static bool ShowTool(string tool) =>
+        Application.Current?.ApplicationLifetime is ISingleViewApplicationLifetime { MainView: MainView view }
+        && view.ShowTool(tool);
 }
 
 internal sealed partial class BrowserResultDownloader : IResultDownloader

@@ -6,6 +6,10 @@
     <WasmEnableThreads>false</WasmEnableThreads>
     <WasmBuildNative>true</WasmBuildNative>
     <RunAOTCompilation>false</RunAOTCompilation>
+    <!-- UiLanguage supplies translations and numeric I/O uses invariant formats.
+         Allow named cultures for UI controls without downloading ICU data. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <PredefinedCulturesOnly>false</PredefinedCulturesOnly>
     <!-- SDK upgrades must regenerate the native WASM call tables. -->
     <IntermediateOutputPath Condition="'$(IntermediateOutputPath)' == '' and '$(NETCoreSdkVersion)' != ''">$(BaseIntermediateOutputPath)sdk-$(NETCoreSdkVersion)/$(Configuration)/</IntermediateOutputPath>
     <_SharedBrandingDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../assets/branding/'))</_SharedBrandingDirectory>
@@ -23,17 +27,17 @@
     <Content Include="../../CIE-DATA-NOTICE.md" Link="wwwroot/tools/CIE-DATA-NOTICE.md" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../LICENSE" Link="wwwroot/tools/LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
-  <!-- The static home page uses the calculation assembly's version without loading WASM. -->
+  <!-- Show the calculation assembly's version in the static header before WASM starts. -->
   <Target Name="GenerateCalculationLibraryVersion" BeforeTargets="ResolveProjectStaticWebAssets" DependsOnTargets="ResolveReferences" Condition="'$(NoBuild)' != 'true'">
     <ItemGroup>
       <_CalculationLibraryReference Include="@(ReferencePath)" Condition="'%(ReferencePath.Filename)' == 'ChromaticityDotNet'" />
     </ItemGroup>
-    <Error Condition="'@(_CalculationLibraryReference)' == ''" Text="Cannot find the calculation assembly for the home page version." />
+    <Error Condition="'@(_CalculationLibraryReference)' == ''" Text="Cannot find the calculation assembly for the site version." />
     <GetAssemblyIdentity AssemblyFiles="@(_CalculationLibraryReference)">
       <Output TaskParameter="Assemblies" ItemName="_CalculationLibraryIdentity" />
     </GetAssemblyIdentity>
     <WriteLinesToFile File="$(IntermediateOutputPath)library-version.js"
-                      Lines="document.getElementById('library-version').textContent = 'ChromaticityDotNet v%(_CalculationLibraryIdentity.Version)'"
+                      Lines="for (const node of document.querySelectorAll('.library-version')) node.textContent = 'v%(_CalculationLibraryIdentity.Version)'"
                       Overwrite="true" WriteOnlyWhenDifferent="true" Encoding="UTF-8" />
     <ItemGroup>
       <_LibraryVersionAsset Include="$(IntermediateOutputPath)library-version.js">

@@ -69,9 +69,11 @@ dotnet run --project apps/Chromaticity.Tools.Browser/Chromaticity.Tools.Browser.
 
 Browser 工程的中间产物按 SDK 版本存放在 `obj/sdk-<版本>/<配置>/net10.0-browser/`，Debug 构建和 Release 发布都使用这一隔离目录。SDK 升级后会重新生成原生 WASM 调用表，避免复用旧表导致启动时报 `function signature mismatch`。站点整理脚本直接读取发布目录中的 `Chromaticity.Tools.Browser.staticwebassets.endpoints.json`，使用与 `wwwroot` 同次发布的清单生成缓存规则，不再通过 MSBuild 推断中间目录。若只更新同一 SDK 的 `wasm-tools` 工作负载，仍需停止旧服务并执行上述 clean 命令后重建。更新构建产物后重新加载浏览器页面。
 
-生产站点首页位于 `/`，七个工具分别位于 `/tools/spectrum.html`、`/tools/difference.html`、`/tools/conversion.html`、`/tools/illuminant.html`、`/tools/grades.html`、`/tools/wavelength.html`、`/tools/metamerism.html`。每个 URL 都有独立 HTML 入口，支持直接访问、刷新及在多个标签页同时计算；首页和工具导航均使用普通链接，点击即在新标签页打开，保留当前输入与结果。各入口共用根目录下的 WASM 与静态资源。`/tools/` 同样显示工具选择首页。
+静态首页位于 `/`，`/tools/` 也会返回首页。首页不启动 WASM。七个工具保留独立的 HTML 入口，分别为 `/tools/spectrum.html`、`/tools/difference.html`、`/tools/conversion.html`、`/tools/illuminant.html`、`/tools/grades.html`、`/tools/wavelength.html`、`/tools/metamerism.html`。本地静态预览使用带后缀的路径，Cloudflare Pages 支持去掉 `.html` 的路径。
 
-工具页脚从实际加载的 ChromaticityDotNet 程序集读取版本号，不手工维护版本字符串。
+首页卡片默认在当前标签页打开工具。进入工具后，`main.js` 用 History API 处理工具栏普通点击以及浏览器后退、前进，通过 `Program.ShowTool` 切换同一个 Avalonia 实例中的内容。`MainView` 按首次访问创建各工具的视图，同一时间只挂载当前视图。已访问的视图保留在当前文档的内存中，切回时恢复输入和结果。刷新或重新进入工具文档会重新初始化。Ctrl / ⌘ + 单击、中键和右键菜单仍可打开独立标签页。
+
+首页和七个工具页的顶栏、首页页脚共用构建时生成的 `library-version.js`，无需等待 WASM 启动。构建脚本和工具页脚都从 `ChromaticityDotNet` 程序集读取版本号。修改 `src/Directory.Build.props` 的 `<Version>` 后重新构建并发布，页面版本号会同步更新。
 
 ```sh
 dotnet test apps/Chromaticity.Tools.Tests/Chromaticity.Tools.Tests.csproj -c Release -p:GeneratePackageOnBuild=false

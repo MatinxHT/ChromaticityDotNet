@@ -10,6 +10,7 @@ namespace Chromaticity.Tools;
 internal sealed class LocalizedTextBlock : TextBlock
 {
     private string _source = "";
+    private string _displayLanguage = UiLanguage.Chinese;
     private bool _translating;
     protected override Type StyleKeyOverride => typeof(TextBlock);
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -17,10 +18,13 @@ internal sealed class LocalizedTextBlock : TextBlock
         base.OnPropertyChanged(change);
         if (change.Property != TextProperty || _translating) return;
         _source = Text ?? "";
+        _displayLanguage = UiLanguage.Chinese;
         Translate();
     }
     private void Translate()
     {
+        if (_displayLanguage == UiLanguage.Current) return;
+        _displayLanguage = UiLanguage.Current;
         _translating = true;
         try { Text = UiLanguage.Translate(_source); }
         finally { _translating = false; }
@@ -41,6 +45,7 @@ internal sealed class LocalizedTextBlock : TextBlock
 internal sealed class LocalizedTextBox : TextBox
 {
     private string _source = "";
+    private string _displayLanguage = UiLanguage.Chinese;
     private bool _translating;
     protected override Type StyleKeyOverride => typeof(TextBox);
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -48,10 +53,13 @@ internal sealed class LocalizedTextBox : TextBox
         base.OnPropertyChanged(change);
         if (change.Property != PlaceholderTextProperty || _translating) return;
         _source = PlaceholderText ?? "";
+        _displayLanguage = UiLanguage.Chinese;
         Translate();
     }
     private void Translate()
     {
+        if (_displayLanguage == UiLanguage.Current) return;
+        _displayLanguage = UiLanguage.Current;
         _translating = true;
         try { PlaceholderText = UiLanguage.Translate(_source); }
         finally { _translating = false; }
