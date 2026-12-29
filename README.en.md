@@ -21,13 +21,13 @@ No installation required. All user input is processed locally in the browser. Th
 
 | Tool | What you can do |
 | --- | --- |
-| [01 Spectral color and inconstancy](https://chromaticitydotnet.martinphysics.club/tools/spectrum.html) | Calculate color values from reflectance and compare one material under five illuminants. |
+| [01 Spectral color and inconstancy](https://chromaticitydotnet.martinphysics.club/tools/spectrum.html) | Calculate color values from reflectance and compare one material under up to 50 catalog illuminants. |
 | [02 Batch color differences](https://chromaticitydotnet.martinphysics.club/tools/difference.html) | Compare standards and samples with CIE76, CMC and CIEDE2000, including lightness, chroma and hue evaluations. |
 | [03 Color conversion](https://chromaticitydotnet.martinphysics.club/tools/conversion.html) | Convert XYZ, Lab, Luv, xyY, sRGB and HEX; inspect LCh, HSL, HSV and other results. |
 | [04 Standard illuminants](https://chromaticitydotnet.martinphysics.club/tools/illuminant.html) | Explore 50 CIE illuminant spectra, integrated white points, CCT, Duv and color rendering indices. |
 | [05 Color grade charts](https://chromaticitydotnet.martinphysics.club/tools/grades.html) | Generate L\*/C\*/h° scales and composite charts, switch lightness layers, calculate target colors and analyze sample grades. |
 | [06 Dominant and complementary wavelengths](https://chromaticitydotnet.martinphysics.club/tools/wavelength.html) | Enter xy or u′v′ coordinates, choose a standard or custom white point, and calculate and plot wavelengths. |
-| [07 Textile metamerism](https://chromaticitydotnet.martinphysics.club/tools/metamerism.html) | Compare two reflectance spectra under D65, CWF, A, U3000 and TL84. |
+| [07 Textile metamerism](https://chromaticitydotnet.martinphysics.club/tools/metamerism.html) | Compare reflectances under selected illuminants or a measured SPD and check tolerance pass rates. |
 
 ## In the application
 
@@ -61,7 +61,7 @@ Console.WriteLine($"ΔE00 = {result.DeltaE2000:F4}");
 Console.WriteLine(result.Evaluation.LightnessCommentsEnglish); // Lighter
 ```
 
-The library also provides reflectance-to-XYZ calculations, color-space conversions, CIE94 differences, standard illuminant data, wavelengths, CCT/Duv and CRI. Compare Lab values using the same reference white and observer; see the [API reference and numerical conventions](docs/api.en.md).
+Use `ChromaticityConversion.REFToColor` for full-precision color and a matching white, and `ChromaticityMatch.CompareSpectra` to evaluate a pair of reflectances across illuminants. The library also provides reflectance-to-XYZ calculations, color-space conversions, CIE94 differences, standard illuminant data, wavelengths, CCT/Duv and CRI. Compare Lab values using the same reference white and observer; see the [API reference and numerical conventions](docs/api.en.md).
 
 | Package | Purpose | Target frameworks |
 | --- | --- | --- |

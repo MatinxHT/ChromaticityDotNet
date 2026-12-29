@@ -12,13 +12,13 @@
 
 | 工具 | 输入 | 结果与用途 |
 | --- | --- | --- |
-| [01 光谱颜色与不恒常性](https://chromaticitydotnet.martinphysics.club/tools/spectrum.html) | 一条反射率光谱、照明体、观察者 | 颜色预览与 XYZ、Lab 等颜色值；比较五种光源下的颜色变化。 |
+| [01 光谱颜色与不恒常性](https://chromaticitydotnet.martinphysics.club/tools/spectrum.html) | 一条反射率光谱、照明体、观察者 | 颜色预览与 XYZ、Lab 等颜色值；比较最多 50 种光源下的颜色变化。 |
 | [02 色差计算](https://chromaticitydotnet.martinphysics.club/tools/difference.html) | 标样与样品 Lab，支持批量 | CIE76 / CMC / CIEDE2000，以及明度、彩度、色相评价；单标样对多样品或逐行配对。 |
 | [03 颜色转换](https://chromaticitydotnet.martinphysics.club/tools/conversion.html) | XYZ / Lab / Luv / xyY / sRGB / HEX | 转换颜色值，查看 LCh、HSL、HSV 与颜色预览。 |
 | [04 标准光源查询](https://chromaticitydotnet.martinphysics.club/tools/illuminant.html) | 光源、观察者、波段、采样间隔 | 50 条 CIE 光谱、逐点读数、白点、色度图、CCT / Duv 与 CRI。 |
 | [05 色差评级色卡](https://chromaticitydotnet.martinphysics.club/tools/grades.html) | 标样 Lab、色差公式、一级阈值 | L\*/C\*/h° 色带、复合色卡、目标色推算与样本等级分析。 |
 | [06 波长计算](https://chromaticitydotnet.martinphysics.club/tools/wavelength.html) | xy 或 u′v′、标准光源或自定义白点 | 主波长、补色波长、CCT，以及两张同步色度图。 |
-| [07 纺织品同色异谱](https://chromaticitydotnet.martinphysics.club/tools/metamerism.html) | 标准品与样品的两条相对反射光谱 | D65 / CWF / A / U3000 / TL84 下的 Lab、色块、色差与偏色评价。 |
+| [07 纺织品同色异谱](https://chromaticitydotnet.martinphysics.club/tools/metamerism.html) | 标准品与样品的两条相对反射光谱 | 多光源 Lab、色块、色差与偏色评价，可加入实测 SPD 并统计合格率。 |
 
 ## 从内置示例开始
 
@@ -29,6 +29,10 @@
 ![同色异谱示例在五种光源下的实际结果](../assets/screenshots/metamerism.jpg)
 
 07 还提供「相同光谱」「明显色差」示例。[下载用的 CSV 与操作说明](Chromaticity.Tools.Browser/wwwroot/examples/metamerism/README.md)包含百分数和比例两种版本。示例为合成光谱，用于演示计算。
+
+01 和 07 的分析区可切换「常用 5 种」「全部 50 种」「自选光源」。01 比较同一材料在不同光源下的 Lab 与原始参考 Lab。07 在每种光源下重新计算标样和样品，按所选公式汇总最大、最小和平均色差。未选入的参考光源单独显示。容差留空时不判定，填写后按 ΔE ≤ 容差统计合格率。无法覆盖原波段的光源会标明原因，统计时排除。
+
+07 勾选「加入实测灯箱 SPD」后，可粘贴或导入两列 CSV，第一列是等间隔递增的整数波长（nm），第二列是非负相对功率。灯箱 SPD 可采用与反射率不同的采样间隔，须覆盖整个反射率波段。它会加入统计，也可选为参考光源。反射率的百分数或比例开关不改变灯箱功率。
 
 ## 使用自己的数据
 

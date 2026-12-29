@@ -17,7 +17,7 @@ public sealed record ColorInconstancySettings(ComparisonFormula Formula = Compar
     };
 }
 
-/// <summary>Compares one reflectance spectrum under five illuminants to its original Lab reference.</summary>
+/// <summary>Compares one reflectance spectrum under selected illuminants to its original Lab reference.</summary>
 public static class ColorInconstancyCalculations
 {
     public const string IlluminantReferenceNotice = "光源以实测SPD数据为准，以上仅供参考";
@@ -29,6 +29,26 @@ public static class ColorInconstancyCalculations
         ("U3000", "FL12", "美国暖白商业荧光灯"),
         ("TL84", "FL11", "欧洲商业荧光灯")
     ];
+
+    internal static (string Name, string Id, string Reference) Describe(string id)
+    {
+        foreach (var light in Lights)
+            if (string.Equals(light.Id, id, StringComparison.OrdinalIgnoreCase)) return light;
+        var info = ToolCalculations.Illuminants.FirstOrDefault(item => string.Equals(item.Id, id, StringComparison.OrdinalIgnoreCase))
+            ?? throw new ArgumentException("Unknown illuminant ID.", nameof(id));
+        return (info.Id, info.Id, $"{info.DisplayName} · {info.StartingWavelength}–{info.EndingWavelength} nm");
+    }
+
+    internal static string UnavailableLights(List<(string Name, string Reason)> unavailable)
+    {
+        if (unavailable.Count == 0) return "";
+        // Large catalog scans can leave dozens of lamps with identical coverage gaps.
+        var lines = unavailable.Count > 5
+            ? unavailable.GroupBy(item => item.Reason).Select(group =>
+                $"光源 {string.Join(", ", group.Select(item => item.Name))}：{group.Key}")
+            : unavailable.Select(item => $"光源 {item.Name}：{item.Reason}");
+        return "\n" + string.Join('\n', lines);
+    }
 
     internal static ColorComparisonOptions ComparisonOptions(ColorInconstancySettings settings)
     {
@@ -49,7 +69,7 @@ public static class ColorInconstancyCalculations
         };
     }
 
-    public static CalculationTable Analyze(SpectrumResult reference, ColorInconstancySettings settings)
+    public static CalculationTable Analyze(SpectrumResult reference, ColorInconstancySettings settings, IReadOnlyList<string>? illuminants = null)
     {
         var comparisonOptions = ComparisonOptions(settings);
         var spectrum = new Spectrum
@@ -63,8 +83,8 @@ public static class ColorInconstancyCalculations
         var conditions = $"标样参考：{reference.Illuminant} / {observer} · L* {F(standard.CIEL)} · a* {F(standard.CIEA)} · b* {F(standard.CIEB)}\n" +
             $"同一反射光谱 · {reference.Start}–{reference.End} nm / {reference.Step} nm · {settings.FormulaName}\n" +
             "各光源使用原波段的积分白点（Y = 100），与原照明条件的 Lab 直接计算色差。";
-        var unavailable = new List<string>();
-        var rows = Lights.Select(light =>
+        var unavailable = new List<(string Name, string Reason)>();
+        var rows = (illuminants ?? Lights.Select(light => light.Id).ToArray()).Select(Describe).Select(light =>
         {
             CIELAB? lab = null;
             double? delta = null;
@@ -77,16 +97,9 @@ public static class ColorInconstancyCalculations
             {
                 try
                 {
-                    var xyz = ChromaticityConversion.REFToXYZ(spectrum, illuminant, reference.Observer);
-                    var white = ChromaticityMatch.GetStandardWhitePoint(illuminant, reference.Observer, reference.Start, reference.End);
-                    var candidate = ChromaticityConversion.XYZToLab(xyz, white);
+                    var candidate = ChromaticityConversion.REFToColor(spectrum, illuminant, reference.Observer).Lab;
                     var comparison = ChromaticityMatch.CompareColors(standard, candidate, comparisonOptions);
-                    var difference = settings.Formula switch
-                    {
-                        ComparisonFormula.Cie76 => comparison.DeltaE1976,
-                        ComparisonFormula.Cmc => comparison.DeltaECmc,
-                        _ => comparison.DeltaE2000
-                    };
+                    var difference = comparison.Evaluation.Overall.DeltaE;
                     // Reject overflow for this illuminant without discarding the other results.
                     _ = F(candidate.CIEL); _ = F(candidate.CIEA); _ = F(candidate.CIEB); _ = F(difference);
                     lab = candidate; delta = difference;
@@ -101,7 +114,7 @@ public static class ColorInconstancyCalculations
             if (reason is not null)
             {
                 var explanation = $"光源 {light.Name}：{reason}";
-                unavailable.Add(explanation); rowConditions += "。" + explanation;
+                unavailable.Add((light.Name, reason)); rowConditions += "。" + explanation;
             }
             string[] row =
             [
@@ -114,7 +127,7 @@ public static class ColorInconstancyCalculations
             ];
             return row;
         }).ToArray();
-        if (unavailable.Count > 0) conditions += "\n" + string.Join('\n', unavailable);
+        conditions += UnavailableLights(unavailable);
         return new(["照明体", "照明体参考", "L*", "a*", "b*", settings.FormulaName, ..ColorEvaluationPresentation.Headers[..3], "光源数据 ID", "标样照明体",
             "标样 L*", "标样 a*", "标样 b*", "观察者", "起始波长 / nm", "结束波长 / nm", "间隔 / nm", "色差公式", "标样 sRGB", "样品 sRGB", "计算条件"], rows, conditions);
     }

@@ -7,7 +7,7 @@ namespace ChromaticityDotNet.Controller
     /// <summary>
     /// Provides standard illuminant data, reference white points and color comparison evaluations.
     /// </summary>
-    public class ChromaticityMatch
+    public partial class ChromaticityMatch
     {
         private static readonly IReadOnlyDictionary<Standardilluminant, IStandardilluminant> _illuminantRegistry =
             new Dictionary<Standardilluminant, IStandardilluminant>
@@ -78,7 +78,11 @@ namespace ChromaticityDotNet.Controller
         {
             if (reference is null) throw new ArgumentNullException(nameof(reference));
             if (sample is null) throw new ArgumentNullException(nameof(sample));
-            var parameters = new ColorComparisonParameters(options ?? new ColorComparisonOptions());
+            return CompareColorsCore(reference, sample, new ColorComparisonParameters(options ?? new ColorComparisonOptions()));
+        }
+
+        private static ColorComparisonResult CompareColorsCore(CIELAB reference, CIELAB sample, ColorComparisonParameters parameters)
+        {
             // Copy mutable inputs once so all calculations and returned snapshots use the same coordinates.
             var referenceLab = new CIELAB(reference.CIEL, reference.CIEA, reference.CIEB);
             var sampleLab = new CIELAB(sample.CIEL, sample.CIEA, sample.CIEB);

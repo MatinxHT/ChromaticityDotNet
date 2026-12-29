@@ -73,6 +73,45 @@ var fastXyz = ChromaticityConversion.REFToXYZ(
 - Starting with 1.0.5, both array overloads throw `ArgumentNullException` for a null array and `ArgumentOutOfRangeException` for an unknown observer or illuminant. Incorrect lengths, negative or nonfinite samples, and numeric overflow raise `ArgumentException`. Use the wavelength-aware `Spectrum` overloads for other sampling grids.
 - `SPDToXYZ` currently does not resample, multiply by the wavelength interval, or normalize Y. Results depend on the sampling interval and do not represent absolute photometric XYZ.
 
+## Reflectance color and multi-illuminant comparison
+
+Starting with 1.0.6, continue the preceding `reflectance` example to compute a color and compare two spectra under all 50 catalog illuminants.
+
+```csharp
+var observer = StandardObserver.Degree10;
+var color = ChromaticityConversion.REFToColor(reflectance, "D65", observer);
+var sample = new Spectrum
+{
+    StartingWavelength = 380, EndingWavelength = 780, WavelengthInterval = 1,
+    Spectrums = Enumerable.Range(0, 401).Select(i => 16.0 + i / 100.0).ToArray()
+};
+var result = ChromaticityMatch.CompareSpectra(reflectance, sample, new SpectralComparisonOptions
+{
+    Observer = observer,
+    ReferenceIlluminant = "D65",
+    Illuminants = CieSpectralData.Illuminants.Select(light => light.Id).ToArray(),
+    Formula = ComparisonFormula.Ciede2000,
+    Tolerance = 1.0
+});
+foreach (var row in result.Results)
+    System.Console.WriteLine($"{row.Illuminant}  {row.DeltaE:F4}  {row.UnavailableReason}");
+```
+
+### REFToColor
+
+Pass an illuminant enum, a catalog ID or a relative SPD as the second argument. Reflectance is in percent. The method linearly interpolates both spectra to a 1 nm grid and integrates the stimulus and white over the entire reflectance range. The white has Y = 100 and all three components must be positive. Insufficient coverage raises an exception without clipping or extrapolation.
+
+`SpectralColor` retains `XYZ`, `WhitePoint`, `Lab`, `Lch`, `Luv`, `xyY`, `UpVp`, the illuminant ID, observer and input grid. An anonymous SPD has a null `Illuminant`. Black has null `xyY` and `UpVp`. Mutable coordinates are returned as independent copies. All derived coordinates use unrounded XYZ. Use `Lch` for full-precision chroma and hue. Existing `Lab.CIEC`, `Lab.CIEH` and `REFToXYZ` retain four decimals. Tools 01 and 07 now use the new path, so final digits can change.
+
+### CompareSpectra
+
+- Supply the standard first and the sample second on identical wavelength grids. Each pair shares one white for that light and range. Differences are sample minus standard.
+- Defaults are 10°, reference D65, the ordered list D65, FL2, A, FL12, FL11 and CIEDE2000 at 1:1:1. Other `Formula` choices are `Cie76` and `Cmc`. Set `Cmc = new CmcParameters(2, 1)` for the textile tool's defaults. Library CMC defaults to 1:1.
+- IDs are case insensitive. Map names to relative SPDs in `CustomIlluminants` and use those names in `Illuminants` or `ReferenceIlluminant`. Each light can use its own grid. Empty selections, duplicate or unknown IDs, catalog name collisions and invalid inputs throw.
+- `Results` retains input order. Each row contains `Standard`, `Sample`, `Comparison`, the selected `DeltaE` and optional `Passed`. Insufficient coverage, an unusable white or numeric overflow leaves an unavailable row with `UnavailableReason`. Statistics skip it. A reference outside the selection is evaluated separately in `Reference` and `ReferenceDeltaE` and excluded from statistics.
+- `MinimumDeltaE`, `MaximumDeltaE` and `AverageDeltaE` use the available four-decimal ΔE values without further rounding of the mean. Ties for `BestIlluminant` and `WorstIlluminant` use the first requested light. All five fields are null if `AvailableCount` is zero.
+- Optional `Tolerance` must be finite and nonnegative. ΔE ≤ tolerance passes. `PassRate` is `PassCount / AvailableCount`, between 0 and 1. Both pass statistics are null without a tolerance or available rows. These ΔE statistics do not compute a standardized metamerism index (MI).
+
 ## Color-space conversions
 
 All methods below are static members of `ChromaticityConversion`; color models belong to `DataModel`.
@@ -168,7 +207,7 @@ var reflected = ChromaticityConversion.REFToXYZ(reflectance, "D50", observer);
 var reflectedLab = ChromaticityConversion.XYZToLab(reflected, rangeWhite);
 ```
 
-Use the same integration range as the reflectance data for Lab/Luv. Explicit bounds must be covered by both datasets. Invalid IDs, observers, ranges, nonpositive luminance and overflow are rejected. App tools 01, 03 and 06 use integrated catalog whites: 01 follows the input reflectance range; 03/06 use the full shared illuminant/observer range.
+Use the same integration range as the reflectance data for Lab/Luv. Explicit bounds must be covered by both datasets. Invalid IDs, observers, ranges, nonpositive luminance and overflow are rejected. Tools 01 and 07 use the reflectance range. Tools 03 and 06 use the full shared illuminant/observer range.
 
 `CIELAB` and `LabToLch` share a scaled chroma calculation that avoids intermediate square overflow/underflow. Hue lies in [0,360), with zero for zero chroma. Model C*/h° properties use four decimals and reset a rounded 360° to zero; `LabToLch` retains full precision. Nonfinite a*/b* or true chroma overflow is rejected at construction/update, and failed setters preserve the existing state. All conversion API names now use `To`; this is a source-breaking rename.
 

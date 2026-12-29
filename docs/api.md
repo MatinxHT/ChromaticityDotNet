@@ -73,6 +73,45 @@ var fastXyz = ChromaticityConversion.REFToXYZ(
 - 从 1.0.5 起，两个数组重载对 `null` 抛出 `ArgumentNullException`，对无效观察者或照明体枚举抛出 `ArgumentOutOfRangeException`。长度不等于 31、样本为负数或非有限值、计算溢出时抛出 `ArgumentException`。其他采样网格请使用带波长的 `Spectrum` 重载。
 - `SPDToXYZ` 暂不重采样、不乘波长间隔、不做 Y 归一化；结果随采样间隔变化，不代表绝对光度 XYZ。
 
+## 反射光谱颜色与多光源比较
+
+从 1.0.6 起，可以接着上面的 `reflectance` 示例计算同波段颜色，并在全部 50 种光源下比较两条反射光谱。
+
+```csharp
+var observer = StandardObserver.Degree10;
+var color = ChromaticityConversion.REFToColor(reflectance, "D65", observer);
+var sample = new Spectrum
+{
+    StartingWavelength = 380, EndingWavelength = 780, WavelengthInterval = 1,
+    Spectrums = Enumerable.Range(0, 401).Select(i => 16.0 + i / 100.0).ToArray()
+};
+var result = ChromaticityMatch.CompareSpectra(reflectance, sample, new SpectralComparisonOptions
+{
+    Observer = observer,
+    ReferenceIlluminant = "D65",
+    Illuminants = CieSpectralData.Illuminants.Select(light => light.Id).ToArray(),
+    Formula = ComparisonFormula.Ciede2000,
+    Tolerance = 1.0
+});
+foreach (var row in result.Results)
+    System.Console.WriteLine($"{row.Illuminant}  {row.DeltaE:F4}  {row.UnavailableReason}");
+```
+
+### REFToColor
+
+第二个参数接受照明体枚举、目录 ID 或自定义相对 SPD。反射率用百分数表示。反射率和光源线性插值到 1 nm，在反射率的完整波段内同时积分样品和白点，白点 Y = 100，三个白点分量均须为正。波段不足时抛出异常，不裁剪或外推。
+
+`SpectralColor` 保存 `XYZ`、`WhitePoint`、`Lab`、`Lch`、`Luv`、`xyY`、`UpVp`、照明体 ID、观察者和输入网格。直接传入的匿名 SPD 对应 `Illuminant = null`。黑色的 `xyY` 和 `UpVp` 为 null。可变坐标对象每次读取返回副本。新入口用未舍入的 XYZ 推导颜色，取完整精度的彩度和色相请用 `Lch`。原有 `Lab.CIEC`、`Lab.CIEH` 以及 `REFToXYZ` 等入口继续保留四位小数。工具 01、07 使用新入口，末位可能与旧版不同。
+
+### CompareSpectra
+
+- 标样在前，样品在后。两条反射光谱必须有相同的起止波长与间隔。每个光源分别使用本波段的同一个白点计算两种颜色，差值为样品减标样。
+- 默认 10°、D65 参考光源，按 D65、FL2、A、FL12、FL11 顺序比较。默认 CIEDE2000 权重 1:1:1。可设 `Formula` 为 `Cie76` 或 `Cmc`，用 `Cmc = new CmcParameters(2, 1)` 选择纺织常用的 2:1。核心库 CMC 默认 1:1，工具 07 默认 2:1。
+- 目录 ID 不区分大小写。用 `CustomIlluminants` 将自定义名称映射到相对 SPD，再把名称放进 `Illuminants` 或 `ReferenceIlluminant`。光源可以使用独立网格。空列表、重复或未知 ID、自定义名称覆盖目录 ID、无效光谱或参数均抛出异常。
+- `Results` 保持请求顺序。每行有 `Standard`、`Sample`、`Comparison`、所选公式的 `DeltaE` 与可选的 `Passed`。单个光源覆盖不足、白点不可用或计算溢出时保留该行及 `UnavailableReason`，排除该行后再统计。参考光源不在列表时另算 `Reference` 和 `ReferenceDeltaE`，不额外计入统计。
+- `MinimumDeltaE`、`MaximumDeltaE`、`AverageDeltaE` 取自可计算行的四位小数 ΔE，平均值不再舍入。并列时 `BestIlluminant` 和 `WorstIlluminant` 取列表中首个。可计算行数为 `AvailableCount`，为零时上述统计值均为 null。
+- `Tolerance` 为可选非负有限值。ΔE ≤ 容差时合格。`PassRate` 为 `PassCount / AvailableCount`，范围 0–1。未设容差或没有可计算行时两项合格统计均为 null。多光源色差统计不等同于标准同色异谱指数 MI。
+
 ## 颜色空间转换
 
 以下均为 `ChromaticityConversion` 的静态方法；颜色模型位于 `DataModel`。
@@ -178,7 +217,7 @@ var reflected = ChromaticityConversion.REFToXYZ(reflectance, "D50", observer);
 var reflectedLab = ChromaticityConversion.XYZToLab(reflected, rangeWhite);
 ```
 
-光源 ID 与观察者必须有效。显式波段须同时被光源与观察者覆盖；参考亮度非正或数值溢出会抛出异常。应用的 01、03、06 使用目录积分白点；01 使用输入反射光谱的波段，03/06 使用光源与观察者的完整共同波段。
+光源 ID 与观察者必须有效。显式波段须同时被光源与观察者覆盖；参考亮度非正或数值溢出会抛出异常。应用的 01、07 使用输入反射光谱的波段，03、06 使用光源与观察者的完整共同波段。
 
 ## 主波长与补色波长
 

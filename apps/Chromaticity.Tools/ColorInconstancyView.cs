@@ -24,8 +24,9 @@ public sealed partial class MainView
         var noWeights = Note("ΔE1976 无可调系数。");
         var fields = Fields(("色差公式", formula));
         fields.Children.Add(cmcFields); fields.Children.Add(e00Fields); fields.Children.Add(noWeights);
-        var settings = Stack(
-            Note("分析光源固定为 D65 / CWF / A / U3000 / TL84。始终以原照明条件下的 Lab 为标样，保持反射光谱、观察者、波段和采样间隔一致，分别计算五种光源下的颜色值与色差。"),
+        var lights = new SpectralLightSelection("Inconstancy");
+        var settings = Stack(lights.View,
+            Note("以原照明条件下的 Lab 为标样，比较同一反射光谱在所选光源下的颜色与色差。"),
             fields, Note("CWF 使用 FL2，U3000 使用 U30（FL12），TL84 使用 FL11。修改公式或系数后自动更新分析。"));
         var result = new ResultPanel(_downloader, title: "颜色不恒常性分析", settings: settings,
             renderResult: InconstancyResults, successMessage: "已更新分析。无法按原条件计算的光源会单独标明原因。")
@@ -48,9 +49,10 @@ public sealed partial class MainView
                         KL: Weight(kl, "kL"), KC: Weight(kc, "kC"), KH: Weight(kh, "kH")),
                     _ => new ColorInconstancySettings(selected)
                 };
-                return ColorInconstancyCalculations.Analyze(spectrum, options);
+                return ColorInconstancyCalculations.Analyze(spectrum, options, lights.Selected());
             });
         }
+        lights.Changed += Update;
         formula.SelectionChanged += (_, _) => Update();
         foreach (var box in new[] { cmcL, cmcC, kl, kc, kh })
             box.PropertyChanged += (_, change) => { if (change.Property == TextBox.TextProperty) Update(); };
@@ -60,7 +62,7 @@ public sealed partial class MainView
 
     private static Control InconstancyResults(CalculationTable table)
     {
-        var grid = ComparisonTable("InconstancyTable", 6, 70, 180, 140, 78, 78, 78, ColorDifferenceColumnWidth, 90, 90, 146);
+        var grid = ComparisonTable("InconstancyTable", 6, 104, 180, 140, 78, 78, 78, ColorDifferenceColumnWidth, 90, 90, 146);
         var standardHex = Array.IndexOf(table.Headers, "标样 sRGB");
         var sampleHex = Array.IndexOf(table.Headers, "样品 sRGB");
         var rows = new[] { table.Headers }.Concat(table.Rows).ToArray();
@@ -88,7 +90,7 @@ public sealed partial class MainView
         return Stack(Note(table.Conditions), new ScrollViewer
         {
             Content = grid, HorizontalContentAlignment = HorizontalAlignment.Stretch, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled
+            MaxHeight = 600, VerticalScrollBarVisibility = ScrollBarVisibility.Auto
         }, Note("色块左侧为原照明标样，右侧为该行光源样品；按 D65 / 10° 将 Lab 转为 sRGB，超出色域会裁剪。"),
             Note(ColorInconstancyCalculations.IlluminantReferenceNotice));
     }

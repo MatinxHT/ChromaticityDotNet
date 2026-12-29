@@ -3,7 +3,7 @@ using System.Text;
 
 namespace Chromaticity.Tools.Services;
 
-public enum CsvInputKind { Spectrum, Lab, Color }
+public enum CsvInputKind { Spectrum, Lab, Color, Illuminant }
 public sealed record CsvTemplate(string FileName, string Csv);
 public sealed record DifferenceInput(string Standards, string Samples, int StandardRows, int SampleRows)
 {
@@ -63,7 +63,13 @@ public static class CsvDataFiles
     public static string Normalize(string text, CsvInputKind kind, InputSpace space = InputSpace.Lab)
     {
         var rows = ReadRows(text);
-        var columns = kind == CsvInputKind.Spectrum ? rows[0].Cells.Length : kind == CsvInputKind.Color && space == InputSpace.HEX ? 1 : 3;
+        var columns = kind switch
+        {
+            CsvInputKind.Spectrum => rows[0].Cells.Length,
+            CsvInputKind.Illuminant => 2,
+            CsvInputKind.Color when space == InputSpace.HEX => 1,
+            _ => 3
+        };
         if (kind == CsvInputKind.Spectrum && columns is not (1 or 2))
             throw new ArgumentException("光谱 CSV 需要一列反射率，或两列波长、反射率。");
         foreach (var (cells, line) in rows)

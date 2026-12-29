@@ -7,7 +7,7 @@ using static ChromaticityDotNet.Model.StandardChromaticityModel.Standardillumina
 
 namespace Chromaticity.Tools.Services;
 
-public sealed record CalculationTable(string[] Headers, string[][] Rows, string Conditions)
+public record CalculationTable(string[] Headers, string[][] Rows, string Conditions)
 {
     public string ToTsv()
     {
@@ -227,12 +227,12 @@ public static class ToolCalculations
         var light = CieSpectralData.GetIlluminantSpectrum(illuminant);
         if (start < light.StartingWavelength || end > light.EndingWavelength)
             throw new ArgumentException($"所选光源 {illuminant} 可用波段：{Math.Max(360, light.StartingWavelength)}–{Math.Min(830, light.EndingWavelength)} nm。请调整输入波段。");
-        var white = ChromaticityMatch.GetStandardWhitePoint(light, observer, start, end);
-        var xyz = ChromaticityConversion.REFToXYZ(spectrum, light, observer);
+        var color = ChromaticityConversion.REFToColor(spectrum, light, observer);
+        var xyz = color.XYZ;
         var conditions = $"Reflectance; {start}–{end} nm / {step} nm; {Condition(illuminant, observer)}; Lab/Luv: integrated spectral white {start}–{end} nm (Y=100)";
-        var table = new CalculationTable(ColorHeaders, [ColorRow(1, xyz, illuminant, observer, white, conditions)], conditions);
+        var table = new CalculationTable(ColorHeaders, [ColorRow(1, xyz, illuminant, observer, color.WhitePoint, conditions, spectral: color)], conditions);
         return new(table, spectrum.Spectrums!, start, step, Preview(xyz, illuminant, observer),
-            ChromaticityConversion.XYZToLab(xyz, white), illuminant, observer);
+            color.Lab, illuminant, observer);
     }
 
     internal static Spectrum ParseReflectance(string text, int start, int end, int step, bool fraction)
@@ -327,14 +327,14 @@ public static class ToolCalculations
         "H (HSL) / °", "S (HSL) / %", "L (HSL) / %", "H (HSV) / °", "S (HSV) / %", "V (HSV) / %", ..LightQualityPresentation.CctHeaders];
 
     private static string[] ColorRow(int index, CIEXYZ xyz, string light, StandardObserver observer, CIEXYZ white, string conditions,
-        bool alwaysPreview = false, StandardObserver? cctObserver = null)
+        bool alwaysPreview = false, StandardObserver? cctObserver = null, SpectralColor? spectral = null)
     {
         // Format first to reject overflow before passing results to the byte-based RGB API.
         var coordinates = new[] { F(xyz.CIEX), F(xyz.CIEY), F(xyz.CIEZ) };
-        var lab = ChromaticityConversion.XYZToLab(xyz, white);
-        var luv = ChromaticityConversion.XYZToLuv(xyz, white);
+        var lab = spectral?.Lab ?? ChromaticityConversion.XYZToLab(xyz, white);
+        var luv = spectral?.Luv ?? ChromaticityConversion.XYZToLuv(xyz, white);
         var sum = xyz.CIEX + xyz.CIEY + xyz.CIEZ;
-        var xy = sum == 0 ? null : ChromaticityConversion.XYZToxyY(xyz);
+        var xy = sum == 0 ? null : spectral?.xyY ?? ChromaticityConversion.XYZToxyY(xyz);
         var rgb = alwaysPreview || CanPreview(light, observer) ? ChromaticityConversion.XYZToRGB(xyz) : null;
         var hsl = rgb is null ? null : ChromaticityConversion.RGBToHSL(rgb);
         var hsv = rgb is null ? null : ChromaticityConversion.RGBToHSV(rgb);

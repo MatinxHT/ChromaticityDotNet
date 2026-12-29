@@ -21,13 +21,13 @@ ChromaticityDotNet 提供 .NET 色彩计算库和浏览器色彩工具箱，用�
 
 | 工具 | 可以做什么 |
 | --- | --- |
-| [01 光谱颜色与不恒常性](https://chromaticitydotnet.martinphysics.club/tools/spectrum.html) | 从反射率计算颜色值，比较同一材料在五种光源下的颜色变化。 |
+| [01 光谱颜色与不恒常性](https://chromaticitydotnet.martinphysics.club/tools/spectrum.html) | 从反射率计算颜色值，比较同一材料在最多 50 种目录光源下的颜色变化。 |
 | [02 批量色差](https://chromaticitydotnet.martinphysics.club/tools/difference.html) | 比较标样与多个样品，计算 CIE76、CMC、CIEDE2000，查看明度、彩度和色相评价。 |
 | [03 颜色转换](https://chromaticitydotnet.martinphysics.club/tools/conversion.html) | 转换 XYZ、Lab、Luv、xyY、sRGB 与 HEX，查看 LCh、HSL、HSV 等结果。 |
 | [04 标准光源](https://chromaticitydotnet.martinphysics.club/tools/illuminant.html) | 查询 50 条 CIE 光源光谱、积分白点、CCT、Duv 与显色指数。 |
 | [05 色差评级色卡](https://chromaticitydotnet.martinphysics.club/tools/grades.html) | 生成 L\*/C\*/h° 分级色带与复合色卡，切换明度层，推算目标色并分析样本等级。 |
 | [06 主波长与补色波长](https://chromaticitydotnet.martinphysics.club/tools/wavelength.html) | 输入 xy 或 u′v′，以标准光源或自定义白点计算波长并查看色度图。 |
-| [07 纺织品同色异谱](https://chromaticitydotnet.martinphysics.club/tools/metamerism.html) | 对比两条反射光谱，观察 D65、CWF、A、U3000、TL84 下的配色差异。 |
+| [07 纺织品同色异谱](https://chromaticitydotnet.martinphysics.club/tools/metamerism.html) | 对比两条反射光谱，自选目录光源或加入实测 SPD，查看色差和合格率。 |
 
 ## 实际效果
 
@@ -61,7 +61,7 @@ Console.WriteLine($"ΔE00 = {result.DeltaE2000:F4}");
 Console.WriteLine(result.Evaluation.LightnessCommentsEnglish); // Lighter
 ```
 
-计算库还提供反射光谱转 XYZ、颜色空间转换、CIE94 色差、标准光源数据、波长、CCT/Duv 与 CRI 计算。Lab 比较应使用相同参考白点与观察者，详见 [API 与数值约定](docs/api.md)。
+可用 `ChromaticityConversion.REFToColor` 一次计算同波段白点和多种颜色坐标，用 `ChromaticityMatch.CompareSpectra` 比较两条反射光谱在不同光源下的色差。计算库还提供反射光谱转 XYZ、颜色空间转换、CIE94 色差、标准光源数据、波长、CCT/Duv 与 CRI 计算。Lab 比较应使用相同参考白点与观察者，详见 [API 与数值约定](docs/api.md)。
 
 | 包 | 用途 | 目标框架 |
 | --- | --- | --- |

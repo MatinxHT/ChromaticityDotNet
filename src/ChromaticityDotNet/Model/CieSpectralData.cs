@@ -15,11 +15,14 @@ namespace ChromaticityDotNet.Model
 
         /// <summary>Returns an independent copy of a catalog spectrum on its original
         /// wavelength grid (1 or 5 nm). No interpolation or extrapolation is performed.</summary>
-        public static Spectrum GetIlluminantSpectrum(string illuminantId)
+        public static Spectrum GetIlluminantSpectrum(string illuminantId) => GetIlluminantSpectrum(illuminantId, out _);
+
+        internal static Spectrum GetIlluminantSpectrum(string illuminantId, out string canonicalId)
         {
             if (illuminantId is null) throw new ArgumentNullException(nameof(illuminantId));
             if (!Catalog.TryGetValue(illuminantId, out var entry))
                 throw new ArgumentOutOfRangeException(nameof(illuminantId), "Unknown CIE illuminant ID.");
+            canonicalId = entry.Info.Id;
             return new Spectrum
             {
                 StartingWavelength = entry.Info.StartingWavelength,

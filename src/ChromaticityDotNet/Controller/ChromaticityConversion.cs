@@ -162,6 +162,15 @@ namespace ChromaticityDotNet.Controller
         /// <summary>Converts XYZ to Lab using an explicit reference white on the same XYZ scale.</summary>
         public static CIELAB XYZToLab(CIEXYZ XYZ, CIEXYZ whitePoint)
         {
+            var result = ToLabUnrounded(XYZ, whitePoint);
+            result.CIEL = NumericPrecision.Round(result.CIEL);
+            result.CIEA = NumericPrecision.Round(result.CIEA);
+            result.CIEB = NumericPrecision.Round(result.CIEB);
+            return result;
+        }
+
+        private static CIELAB ToLabUnrounded(CIEXYZ XYZ, CIEXYZ whitePoint)
+        {
             ValidateXyzInput(XYZ, nameof(XYZ));
             CIEXYZ WhitePoint = ValidateWhitePoint(whitePoint);
 
@@ -174,13 +183,7 @@ namespace ChromaticityDotNet.Controller
 
             if (L < 0) L = 0.00;
 
-            return new CIELAB
-            {
-                CIEL = NumericPrecision.Round(L),
-                CIEA = NumericPrecision.Round(a),
-                CIEB = NumericPrecision.Round(b)
-            };
-
+            return new CIELAB(L, a, b);
         }
 
         /// <summary>
@@ -216,6 +219,15 @@ namespace ChromaticityDotNet.Controller
         /// <summary>Converts XYZ to Luv using an explicit reference white on the same XYZ scale.</summary>
         public static CIELuv XYZToLuv(CIEXYZ XYZ, CIEXYZ whitePoint)
         {
+            var result = ToLuvUnrounded(XYZ, whitePoint);
+            result.CIEL = NumericPrecision.Round(result.CIEL);
+            result.CIEu = NumericPrecision.Round(result.CIEu);
+            result.CIEv = NumericPrecision.Round(result.CIEv);
+            return result;
+        }
+
+        private static CIELuv ToLuvUnrounded(CIEXYZ XYZ, CIEXYZ whitePoint)
+        {
             ValidateXyzInput(XYZ, nameof(XYZ));
             CIEXYZ WhitePoint = ValidateWhitePoint(whitePoint);
 
@@ -240,14 +252,7 @@ namespace ChromaticityDotNet.Controller
                 L = CieKappa * yr;
             }
 
-            CIELuv Luv = new CIELuv()
-            {
-                CIEL = NumericPrecision.Round(L),
-                CIEu = NumericPrecision.Round(13 * L * (upai - ur)),
-                CIEv = NumericPrecision.Round(13 * L * (vpai - vr))
-            };
-
-            return Luv;
+            return new CIELuv { CIEL = L, CIEu = 13 * L * (upai - ur), CIEv = 13 * L * (vpai - vr) };
         }
 
         /// <summary>
