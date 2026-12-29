@@ -28,8 +28,11 @@ CSV 供 Codex 和维护者核对、转入代码；运行时使用编译后的常
 | 函数 | 用途 |
 | --- | --- |
 | `REFToXYZ(Spectrum, Standardilluminant, StandardObserver)` | 主入口：反射率百分数转 XYZ，完全反射体归一化到 Y = 100 |
+| `REFToXYZ(Spectrum, string, StandardObserver)` | 按目录 ID 指定照明体，例如 `"D50"` 或 `"FL2"` |
 | `REFToXYZ(Spectrum, Spectrum, StandardObserver)` | 使用自定义照明体光谱，前两个参数依次为反射率、照明体 |
 | `SPDToXYZ(Spectrum, StandardObserver)` | 自发光 SPD 的未归一化 XYZ 加权和，尺度约定见 [TODO](../TODO.md) |
+| `REFToXYZ(double[], Standardilluminant, StandardObserver)` | 31 点反射率百分数转 XYZ，完全反射体的 Y = 100 |
+| `SPDToXYZ(double[], StandardObserver)` | 31 点自发光 SPD 的未归一化 XYZ 加权和 |
 | `CieSpectralData.Illuminants` | 50 条光源的 ID、来源、原始波段、间隔和质量标注 |
 | `CieSpectralData.GetIlluminantSpectrum(illuminant)` / `GetIlluminantSpectrum("D50")` | 枚举和光源 ID 均支持全部 50 条光源，返回原始采样网格上的独立副本 |
 | `CieSpectralData.GetIlluminantId(illuminant)` | 获取枚举对应的规范目录 ID，包含旧名称映射 |
@@ -64,9 +67,10 @@ var fastXyz = ChromaticityConversion.REFToXYZ(
 ```
 
 - 波长范围包含首尾；点数必须为 `(结束波长 - 起始波长) / 间隔 + 1`。间隔为正整数 nm，样本值必须有限且非负。
-- 反射率以百分数输入，允许超过 100。按线性插值生成 1 nm 数据，在输入范围内求和；范围必须同时位于观察者和照明体覆盖区间内，不外推、不自动裁剪。
-- 新入口的 XYZ 结果保留四位小数，中点向远离零的方向舍入。照明体在计算范围内的参考亮度必须大于零；无效输入和数值溢出会抛出异常。
-- 两个裸数组 `double[]` 入口保留旧的 31 点配色函数和求和算法，用于 **31 点、400–700 nm、10 nm 间隔的快速计算**；反射率入口的照明体光谱现由 CIE 原始数据生成。
+- 反射率以百分数输入，允许超过 100。`REFToXYZ(Spectrum, …)` 将反射率和照明体光谱线性插值到 1 nm，在反射率的波长范围内求和。观察者和照明体必须覆盖整个范围，照明体在该范围内的参考亮度必须大于零。
+- 所有 `REFToXYZ` 和 `SPDToXYZ` 重载的 XYZ 结果均保留四位小数，中点向远离零的方向舍入。
+- `SPDToXYZ(double[], …)` 和 `REFToXYZ(double[], …)` 沿用旧版配色函数和求和算法，固定接收 **400–700 nm、10 nm 间隔的 31 个样本**。反射率计算使用 CIE 原始数据生成的照明体光谱。
+- 从 1.0.5 起，两个数组重载对 `null` 抛出 `ArgumentNullException`，对无效观察者或照明体枚举抛出 `ArgumentOutOfRangeException`。长度不等于 31、样本为负数或非有限值、计算溢出时抛出 `ArgumentException`。其他采样网格请使用带波长的 `Spectrum` 重载。
 - `SPDToXYZ` 暂不重采样、不乘波长间隔、不做 Y 归一化；结果随采样间隔变化，不代表绝对光度 XYZ。
 
 ## 颜色空间转换

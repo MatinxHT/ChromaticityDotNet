@@ -59,14 +59,14 @@ namespace ChromaticityDotNet.Controller
         }
 
         /// <summary>
-        /// CIE deltaE2000
+        /// Computes the CIEDE2000 color difference between two Lab colors.
         /// </summary>
-        /// <param name="standard">standard</param>
-        /// <param name="sample">sample</param>
-        /// <param name="kL"></param>
-        /// <param name="kC"></param>
-        /// <param name="kH"></param>
-        /// <returns>DeltaE2000</returns>
+        /// <param name="standard">Reference Lab color.</param>
+        /// <param name="sample">Sample Lab color under the same white point and observer.</param>
+        /// <param name="kL">Lightness weighting factor, typically 1.</param>
+        /// <param name="kC">Chroma weighting factor, typically 1.</param>
+        /// <param name="kH">Hue weighting factor, typically 1.</param>
+        /// <returns>The total difference in <c>DeltaE</c> and its component results, rounded to four decimals.</returns>
         public static ColorDifferenceEquationResults DeltaE2000(CIELAB standard, CIELAB sample, double kL, double kC, double kH)
         {
             double Ls = standard.CIEL;

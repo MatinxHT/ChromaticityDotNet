@@ -145,6 +145,57 @@ public class ChromaticitySpectralConversionTests
         AssertXyz(ChromaticityConversion.REFToXYZ(values, illuminant, observer), x, y, z);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(30)]
+    [InlineData(32)]
+    public void LegacyArraysRequireExactly31Samples(int length)
+    {
+        var samples = new double[length];
+        Assert.Throws<ArgumentException>("SPD", () => ChromaticityConversion.SPDToXYZ(samples, StandardObserver.Degree2));
+        Assert.Throws<ArgumentException>("REFDATA", () =>
+            ChromaticityConversion.REFToXYZ(samples, Standardilluminant.D65, StandardObserver.Degree2));
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.MaxValue)]
+    public void LegacyArraysRejectInvalidSamplesAndOverflow(double value)
+    {
+        var samples = Enumerable.Repeat(value, 31).ToArray();
+        Assert.Throws<ArgumentException>(() => ChromaticityConversion.SPDToXYZ(samples, StandardObserver.Degree10));
+        Assert.Throws<ArgumentException>(() =>
+            ChromaticityConversion.REFToXYZ(samples, Standardilluminant.D65, StandardObserver.Degree10));
+    }
+
+    [Fact]
+    public void LegacyArraysRejectMissingSamplesAndUnknownMeasurementConditions()
+    {
+        var samples = new double[31];
+        Assert.Throws<ArgumentNullException>("SPD", () => ChromaticityConversion.SPDToXYZ((double[])null!, StandardObserver.Degree2));
+        Assert.Throws<ArgumentNullException>("REFDATA", () =>
+            ChromaticityConversion.REFToXYZ((double[])null!, Standardilluminant.D65, StandardObserver.Degree2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ChromaticityConversion.SPDToXYZ(samples, (StandardObserver)99));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            ChromaticityConversion.REFToXYZ(samples, Standardilluminant.D65, (StandardObserver)99));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            ChromaticityConversion.REFToXYZ(samples, (Standardilluminant)99, StandardObserver.Degree2));
+    }
+
+    [Fact]
+    public void MutablePublicSpectraCannotChangeLegacyCalculations()
+    {
+        var samples = Enumerable.Repeat(110.0, 31).ToArray();
+        var expected = ChromaticityConversion.REFToXYZ(samples, Standardilluminant.D65, StandardObserver.Degree2);
+        Assert.Equal(110, expected.CIEY);
+        StandardChromaticityModel.CIEConstant.XX_2.Spectrums![0] = 0;
+        ChromaticityMatch.GetStandardilluminantdata(Standardilluminant.D65).Spectrum.Spectrums![0] = 0;
+        AssertXyz(ChromaticityConversion.REFToXYZ(samples, Standardilluminant.D65, StandardObserver.Degree2),
+            expected.CIEX, expected.CIEY, expected.CIEZ);
+    }
+
     private static Spectrum Grid(int start, int end, int step, Func<int, double> value) => new()
     {
         StartingWavelength = start, EndingWavelength = end, WavelengthInterval = step,

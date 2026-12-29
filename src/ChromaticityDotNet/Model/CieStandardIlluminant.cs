@@ -19,16 +19,18 @@ namespace ChromaticityDotNet.Model
                 canonicalId => new Lazy<CachedData>(() => new CachedData(CieSpectralData.GetIlluminantSpectrum(canonicalId))));
         }
 
-        internal static IStandardilluminant Get(Standardilluminant illuminant) =>
+        internal static CieStandardIlluminant Get(Standardilluminant illuminant) =>
             Cache.GetOrAdd(illuminant, name => new CieStandardIlluminant(name));
 
         public Standardilluminant IlluminantName { get; }
+        // Borrowed by the 31-point integrator. Only expose clones through the public API.
+        internal double[] Samples => data.Value.Samples;
         public Spectrum Spectrum => new Spectrum
         {
             StartingWavelength = 400,
             EndingWavelength = 700,
             WavelengthInterval = 10,
-            Spectrums = (double[])data.Value.Samples.Clone()
+            Spectrums = (double[])Samples.Clone()
         };
         public StandardWhitePoint WhitePoint_Degree2 => CopyWhite(data.Value.White2, StandardObserver.Degree2);
         public StandardWhitePoint WhitePoint_Degree10 => CopyWhite(data.Value.White10, StandardObserver.Degree10);

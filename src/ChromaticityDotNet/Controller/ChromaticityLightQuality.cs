@@ -147,8 +147,16 @@ namespace ChromaticityDotNet.Controller
         private static Cct1960Result FindCct(CIEuv1960 uv, StandardObserver observer, int start, int end, CIEuv1960[] locus)
         {
             int best = 0;
+            double bestDistance = UvDistanceSquared(uv, locus[0]);
             for (int i = 1; i < locus.Length; i++)
-                if (UvDistanceSquared(uv, locus[i]) < UvDistanceSquared(uv, locus[best])) best = i;
+            {
+                double candidate = UvDistanceSquared(uv, locus[i]);
+                if (candidate < bestDistance)
+                {
+                    bestDistance = candidate;
+                    best = i;
+                }
+            }
             double a = 40 + Math.Max(0, best - 1), b = 40 + Math.Min(locus.Length - 1, best + 1);
             const double ratio = 0.6180339887498948482;
             double c = b - ratio * (b - a), d = a + ratio * (b - a);
@@ -173,26 +181,42 @@ namespace ChromaticityDotNet.Controller
                 duv, inRange, new PlanckianChromaticityPoint(temperature, nearest.CIEu, nearest.CIEv));
         }
 
+        // The 1 nm wavelength grid is fixed for all temperatures and observers.
+        private static class PlanckGrid
+        {
+            private static readonly double[] Factors = Enumerable.Range(360, 471)
+                .Select(w => Math.Pow(560.0 / w, 5)).ToArray();
+
+            internal static double Normalization(double temperature) =>
+                Math.Exp(0.014388 / (560e-9 * temperature)) - 1;
+
+            internal static double Power(int wavelength, double temperature, double normalization) =>
+                Factors[wavelength - 360] * normalization
+                    / (Math.Exp(0.014388 / (wavelength * 1e-9 * temperature)) - 1);
+        }
+
         private static CIEuv1960 PlanckUv(double temperature, StandardObserver observer, int start, int end)
         {
-            var spectrum = PlanckSpectrum(temperature, start, end);
             var (xx, yy, zz) = CieSpectralData.GetObserverValues(observer);
+            double normalization = PlanckGrid.Normalization(temperature);
             double x = 0, y = 0, z = 0;
-            for (int i = 0; i < spectrum.Length; i++)
-            { int w = start - 360 + i; x += spectrum[i] * xx[w]; y += spectrum[i] * yy[w]; z += spectrum[i] * zz[w]; }
-            return XyzUv1960(new CIEXYZ { CIEX = x, CIEY = y, CIEZ = z });
+            for (int wavelength = start; wavelength <= end; wavelength++)
+            {
+                double power = PlanckGrid.Power(wavelength, temperature, normalization);
+                int i = wavelength - 360;
+                x += power * xx[i];
+                y += power * yy[i];
+                z += power * zz[i];
+            }
+            return XyzUv1960(x, y, z);
         }
 
         private static double[] PlanckSpectrum(double temperature, int start, int end)
         {
-            double normalization = Math.Exp(0.014388 / (560e-9 * temperature)) - 1;
+            double normalization = PlanckGrid.Normalization(temperature);
             var values = new double[end - start + 1];
             for (int i = 0; i < values.Length; i++)
-            {
-                double wavelength = start + i;
-                values[i] = Math.Pow(560 / wavelength, 5) * normalization
-                    / (Math.Exp(0.014388 / (wavelength * 1e-9 * temperature)) - 1);
-            }
+                values[i] = PlanckGrid.Power(start + i, temperature, normalization);
             return values;
         }
 
@@ -228,12 +252,14 @@ namespace ChromaticityDotNet.Controller
             return new CIEXYZ { CIEX = x * scale, CIEY = y * scale, CIEZ = z * scale };
         }
 
-        private static CIEuv1960 XyzUv1960(CIEXYZ xyz)
+        private static CIEuv1960 XyzUv1960(CIEXYZ xyz) => XyzUv1960(xyz.CIEX, xyz.CIEY, xyz.CIEZ);
+
+        private static CIEuv1960 XyzUv1960(double x, double y, double z)
         {
-            double denominator = xyz.CIEX + 15 * xyz.CIEY + 3 * xyz.CIEZ;
-            if (denominator <= 0 || xyz.CIEY <= 0)
+            double denominator = x + 15 * y + 3 * z;
+            if (denominator <= 0 || y <= 0)
                 throw new ArgumentException("Light-source spectrum must produce positive luminance.", "spd");
-            return new CIEuv1960 { CIEu = 4 * xyz.CIEX / denominator, CIEv = 6 * xyz.CIEY / denominator };
+            return new CIEuv1960 { CIEu = 4 * x / denominator, CIEv = 6 * y / denominator };
         }
         private static double UvDistanceSquared(CIEuv1960 a, CIEuv1960 b) =>
             Math.Pow(a.CIEu - b.CIEu, 2) + Math.Pow(a.CIEv - b.CIEv, 2);

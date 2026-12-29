@@ -36,8 +36,12 @@
     <GetAssemblyIdentity AssemblyFiles="@(_CalculationLibraryReference)">
       <Output TaskParameter="Assemblies" ItemName="_CalculationLibraryIdentity" />
     </GetAssemblyIdentity>
+    <PropertyGroup>
+      <_CalculationLibraryVersion>@(_CalculationLibraryIdentity->'%(Version)')</_CalculationLibraryVersion>
+      <_CalculationLibraryDisplayVersion>$([System.Version]::Parse('$(_CalculationLibraryVersion)').ToString(3))</_CalculationLibraryDisplayVersion>
+    </PropertyGroup>
     <WriteLinesToFile File="$(IntermediateOutputPath)library-version.js"
-                      Lines="for (const node of document.querySelectorAll('.library-version')) node.textContent = 'v%(_CalculationLibraryIdentity.Version)'"
+                      Lines="for (const node of document.querySelectorAll('.library-version')) node.textContent = 'v$(_CalculationLibraryDisplayVersion)'"
                       Overwrite="true" WriteOnlyWhenDifferent="true" Encoding="UTF-8" />
     <ItemGroup>
       <_LibraryVersionAsset Include="$(IntermediateOutputPath)library-version.js">

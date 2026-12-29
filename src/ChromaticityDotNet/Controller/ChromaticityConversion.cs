@@ -67,145 +67,80 @@ namespace ChromaticityDotNet.Controller
 
         #region From Ref to ...
 
-        /// <summary>
-        /// Measuring luminescent material (self-luminescent)
-        /// </summary>
-        /// <remarks>Legacy fast calculation: exactly 31 samples, 400–700 nm inclusive,
-        /// at 10 nm intervals. Preserves the original unnormalized sample sum.
-        /// TODO: Define self-luminous SPD units, wavelength-step weighting and XYZ normalization.</remarks>
-        /// <param name="SPD"></param>
-        /// <param name="standardObserver"></param>
-        /// <returns></returns>
-        public static CIEXYZ SPDToXYZ(double[] SPD,StandardObserver standardObserver)
+        /// <summary>Computes unnormalized XYZ from a self-luminous spectrum using the original 31-point observer tables.</summary>
+        /// <param name="SPD">Exactly 31 finite, nonnegative samples from 400 to 700 nm in 10 nm steps.</param>
+        /// <param name="standardObserver">The 2° or 10° standard observer.</param>
+        /// <returns>Weighted sums rounded to four decimals, without wavelength-step weighting or Y normalization.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="SPD"/> is null.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">The observer is unknown.</exception>
+        /// <exception cref="ArgumentException">The sample count is incorrect, a sample is negative or nonfinite,
+        /// or the weighted sum overflows.</exception>
+        public static CIEXYZ SPDToXYZ(double[] SPD, StandardObserver standardObserver)
         {
-            double[] xx;
-            double[] yy;
-            double[] zz;
-
-            switch (standardObserver)
+            ValidateLegacySamples(SPD, nameof(SPD));
+            var (xx, yy, zz) = LegacyObserverValues(standardObserver);
+            double x = 0, y = 0, z = 0;
+            for (int i = 0; i < SPD.Length; i++)
             {
-                case StandardObserver.Degree2:
-                    xx = CIEConstant.XX_2.Spectrums;
-                    yy = CIEConstant.YY_2.Spectrums;
-                    zz = CIEConstant.ZZ_2.Spectrums;
-                    break;
-
-                default:
-                    xx = CIEConstant.XX_10.Spectrums;
-                    yy = CIEConstant.YY_10.Spectrums;
-                    zz = CIEConstant.ZZ_10.Spectrums;
-                    break;
+                x += SPD[i] * xx[i];
+                y += SPD[i] * yy[i];
+                z += SPD[i] * zz[i];
             }
-
-            double X = 0;
-            double Y = 0;
-            double Z = 0;
-
-            for (int i = 0; i < 31; i++)
-            {
-                X += SPD[i] * xx[i];
-                Y += SPD[i] * yy[i];
-                Z += SPD[i] * zz[i];
-            }
-
-            return new CIEXYZ
-            {
-                CIEX = NumericPrecision.Round(X),
-                CIEY = NumericPrecision.Round(Y),
-                CIEZ = NumericPrecision.Round(Z)
-            };
+            return CreateRoundedXyz(x, y, z, nameof(SPD));
         }
 
-        /// <summary>
-        /// Measure the color of the reflector
-        /// </summary>
-        /// <remarks>Legacy fast calculation: exactly 31 reflectance percentages, 400–700 nm
-        /// inclusive, at 10 nm intervals. Uses CIE-derived illuminant samples with the
-        /// original 31-point observer tables and summation algorithm. Its perfect-reflector
-        /// XYZ can differ from the full-spectrum reference white returned by the illuminant interface.
-        /// Prefer the Spectrum overload for wavelength-aware calculations with CIE reference data.</remarks>
-        /// <param name="REFDATA"></param>
-        /// <param name="illuminant"></param>
-        /// <param name="standardObserver"></param>
-        /// <returns></returns>
+        /// <summary>Converts reflectance percentages to XYZ using the original 31-point observer tables.</summary>
+        /// <param name="REFDATA">Exactly 31 finite, nonnegative percentages from 400 to 700 nm in 10 nm steps.
+        /// Values above 100 are allowed.</param>
+        /// <param name="illuminant">The standard illuminant used to weight the reflectance.</param>
+        /// <param name="standardObserver">The 2° or 10° standard observer.</param>
+        /// <returns>XYZ rounded to four decimals, with Y = 100 for a perfect reflector.</returns>
+        /// <remarks>The perfect-reflector XYZ can differ from the full-spectrum white.
+        /// Prefer the Spectrum overload for wavelength-aware calculations.</remarks>
+        /// <exception cref="ArgumentNullException"><paramref name="REFDATA"/> is null.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">The illuminant or observer is unknown.</exception>
+        /// <exception cref="ArgumentException">The sample count is incorrect, a sample is negative or nonfinite,
+        /// or the calculation overflows.</exception>
         public static CIEXYZ REFToXYZ(double[] REFDATA, Standardilluminant illuminant, StandardObserver standardObserver)
         {
-            IStandardilluminant StandaredIlluminant = ChromaticityMatch.GetStandardilluminantdata(illuminant);
-
-
-            int i;
-            double[] ligh_temp = new double[41];
-            double[] xx = new double[31];
-            double[] yy = new double[31];
-            double[] zz = new double[31];
-            double[] XYZn = new double[3];
-            double k;
-
-            switch (standardObserver)
+            ValidateLegacySamples(REFDATA, nameof(REFDATA));
+            var (xx, yy, zz) = LegacyObserverValues(standardObserver);
+            var light = CieStandardIlluminant.Get(illuminant).Samples;
+            double x = 0, y = 0, z = 0, whiteY = 0;
+            for (int i = 0; i < REFDATA.Length; i++)
             {
-                case StandardObserver.Degree2:
-                    {
-                        //will be update..
-                        xx = CIEConstant.XX_2.Spectrums;
-                        yy = CIEConstant.YY_2.Spectrums;
-                        zz = CIEConstant.ZZ_2.Spectrums;
-                        break;
-                    }
-                case StandardObserver.Degree10:
-                    {
-                        xx = CIEConstant.XX_10.Spectrums;
-                        yy = CIEConstant.YY_10.Spectrums;
-                        zz = CIEConstant.ZZ_10.Spectrums;
-                        break;
-                    }
-
+                double fraction = REFDATA[i] * 0.01;
+                x += xx[i] * fraction * light[i];
+                y += yy[i] * fraction * light[i];
+                z += zz[i] * fraction * light[i];
+                whiteY += yy[i] * light[i];
             }
-
-            ligh_temp = StandaredIlluminant.Spectrum.Spectrums;
-
-
-            // 计算 k 的值
-            double sumX = 0.0;
-            double sumY = 0.0;
-            double sumZ = 0.0;
-            for (i = 0; i < 31; i++)
-            {
-                sumX += xx[i] * ligh_temp[i];
-                sumY += yy[i] * ligh_temp[i];
-                sumZ += zz[i] * ligh_temp[i];
-            }
-            k = 100.0 / sumY; // 根据代码1的计算方式推导出 k 的计算表达式
-
-            double[] XYZ = new double[6];
-            XYZ[0] = XYZ[1] = XYZ[2] = 0;
-            for (i = 0; i < 31; i++)
-            {
-                XYZ[0] += xx[i] * (REFDATA[i] * 0.01) * ligh_temp[i];
-                XYZ[1] += yy[i] * (REFDATA[i] * 0.01) * ligh_temp[i];
-                XYZ[2] += zz[i] * (REFDATA[i] * 0.01) * ligh_temp[i];
-                XYZn[0] += xx[i] * ligh_temp[i];
-                XYZn[1] += yy[i] * ligh_temp[i];
-                XYZn[2] += zz[i] * ligh_temp[i];
-            }
-
-            //魔法数字
-            //k = 0.086082;
-
-            XYZ[0] = XYZ[0] * k;    // X
-            XYZ[1] = XYZ[1] * k;    // Y
-            XYZ[2] = XYZ[2] * k;    // Z
-            XYZ[3] = XYZn[0];    // Xn
-            XYZ[4] = XYZn[1];    // Yn
-            XYZ[5] = XYZn[2];    // Zn
-
-            //return true;
-            return new CIEXYZ
-            {
-                CIEX = NumericPrecision.Round(XYZ[0]),
-                CIEY = NumericPrecision.Round(XYZ[1]),
-                CIEZ = NumericPrecision.Round(XYZ[2])
-            };
+            double scale = 100.0 / whiteY;
+            return CreateRoundedXyz(x * scale, y * scale, z * scale, nameof(REFDATA));
         }
+
+        private static void ValidateLegacySamples(double[] samples, string paramName)
+        {
+            if (samples is null) throw new ArgumentNullException(paramName);
+            if (samples.Length != 31)
+                throw new ArgumentException("Expected exactly 31 samples at 400–700 nm in 10 nm steps.", paramName);
+            SpectralCalculations.ValidateSamples(samples, paramName);
+        }
+
+        // Keep private copies of the original rounded tables. Public CIEConstant getters
+        // return fresh mutable spectra and must remain independent of the calculations.
+        private static readonly (double[], double[], double[]) Legacy2 =
+            (CIEConstant.XX_2.Spectrums!, CIEConstant.YY_2.Spectrums!, CIEConstant.ZZ_2.Spectrums!);
+        private static readonly (double[], double[], double[]) Legacy10 =
+            (CIEConstant.XX_10.Spectrums!, CIEConstant.YY_10.Spectrums!, CIEConstant.ZZ_10.Spectrums!);
+
+        private static (double[], double[], double[]) LegacyObserverValues(StandardObserver standardObserver) =>
+            standardObserver switch
+            {
+                StandardObserver.Degree2 => Legacy2,
+                StandardObserver.Degree10 => Legacy10,
+                _ => throw new ArgumentOutOfRangeException(nameof(standardObserver))
+            };
 
         #endregion
 
@@ -249,7 +184,7 @@ namespace ChromaticityDotNet.Controller
         }
 
         /// <summary>
-        /// Covcer CIE XYZ to CIE xy
+        /// Converts CIE XYZ to xyY. The chromaticity of black is undefined.
         /// </summary>
         /// <param name="XYZ">CIEXYZ color</param>
         /// <returns>CIE xyY color</returns>
@@ -268,8 +203,8 @@ namespace ChromaticityDotNet.Controller
         /// Convert CIE XYZ to CIE 1976 L*u*v*
         /// </summary>
         /// <param name="XYZ">CIEXYZ color</param>
-        /// <param name="illuminant"></param>
-        /// <param name="observer"></param>
+        /// <param name="illuminant">Reference illuminant used for the XYZ values.</param>
+        /// <param name="observer">Standard observer used for the XYZ values.</param>
         /// <returns>CIE 1976 L*u*v* color</returns>
         public static CIELuv XYZToLuv(CIEXYZ XYZ, Standardilluminant illuminant, StandardObserver observer)
             => XYZToLuv(XYZ, GetConversionWhitePoint(illuminant, observer));
@@ -692,8 +627,8 @@ namespace ChromaticityDotNet.Controller
         /// Approximates correlated color temperature with the McCamy xy polynomial.
         /// Preserved for compatibility; use xyToLuv1960/luv1960ToCCT for a 1960 UCS search.
         /// </summary>
-        /// <param name="xyy"></param>
-        /// <returns>correlated color temperature</returns>
+        /// <param name="xyy">CIE 1931 chromaticity. The luminance Y is ignored.</param>
+        /// <returns>Approximate correlated color temperature in kelvin.</returns>
         public static double xyToCCT(CIExyY xyy)
         {
             double n = (xyy.CIEx - 0.3320) / (xyy.CIEy - 0.1858);
@@ -708,10 +643,10 @@ namespace ChromaticityDotNet.Controller
         }
 
         /// <summary>
-        /// For CIE1931 xy space coordinate  to CIEXYZ space
+        /// Converts CIE xyY to XYZ using the supplied luminance.
         /// </summary>
-        /// <param name="xyY"></param>
-        /// <returns>CIEXYZ</returns>
+        /// <param name="xyY">Chromaticity and luminance. The y coordinate must be nonzero.</param>
+        /// <returns>XYZ rounded to four decimals.</returns>
         public static CIEXYZ xyToXYZ(CIExyY xyY)
         {
             return new CIEXYZ()
@@ -723,10 +658,10 @@ namespace ChromaticityDotNet.Controller
         }
 
         /// <summary>
-        /// For CIE1931 xy space coordinate  to CIE1976 uv space coordinate 
+        /// Converts CIE 1931 xy to CIE 1976 u′v′ chromaticity.
         /// </summary>
-        /// <param name="xyY"></param>
-        /// <returns>CIE1976 u'v' chromaticity coordinates</returns>
+        /// <param name="xyY">CIE 1931 chromaticity. The luminance Y is ignored.</param>
+        /// <returns>u′v′ rounded to four decimals, or (−1, −1) when the denominator is zero.</returns>
         public static CIEuv xyTouv(CIExyY xyY)
         {
             double denom = -2D * xyY.CIEx + 12D * xyY.CIEy + 3D;

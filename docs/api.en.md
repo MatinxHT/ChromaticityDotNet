@@ -28,8 +28,11 @@ Conversion methods belong to `ChromaticityConversion`; `Spectrum` belongs to `Da
 | Method | Purpose |
 | --- | --- |
 | `REFToXYZ(Spectrum, Standardilluminant, StandardObserver)` | Primary entry point: reflectance percentages → XYZ, normalized to Y = 100 for a perfect reflector |
+| `REFToXYZ(Spectrum, string, StandardObserver)` | Select an illuminant by catalog ID, such as `"D50"` or `"FL2"` |
 | `REFToXYZ(Spectrum, Spectrum, StandardObserver)` | Use a custom illuminant spectrum; the first two arguments are reflectance and illuminant, respectively |
 | `SPDToXYZ(Spectrum, StandardObserver)` | Unnormalized XYZ weighted sums for self-luminous SPD; scale conventions remain a [TODO](../TODO.md) |
+| `REFToXYZ(double[], Standardilluminant, StandardObserver)` | Convert 31 reflectance percentages to XYZ, with Y = 100 for a perfect reflector |
+| `SPDToXYZ(double[], StandardObserver)` | Unnormalized XYZ weighted sums for a 31-point self-luminous SPD |
 | `CieSpectralData.Illuminants` | IDs, source files, native wavelength ranges, sampling intervals, and quality metadata for 50 illuminants |
 | `CieSpectralData.GetIlluminantSpectrum(illuminant)` / `GetIlluminantSpectrum("D50")` | Both enums and catalog IDs support all 50 illuminants, returning independent copies on their native sampling grids |
 | `CieSpectralData.GetIlluminantId(illuminant)` | Get the canonical catalog ID, including compatibility-name mappings |
@@ -64,9 +67,10 @@ var fastXyz = ChromaticityConversion.REFToXYZ(
 ```
 
 - Wavelength endpoints are inclusive; the sample count must equal `(end - start) / interval + 1`. The interval must be a positive integer in nm, and sample values must be finite and nonnegative.
-- Reflectance is supplied as percentages; values above 100 are allowed. Samples are linearly interpolated to 1 nm and summed over the input range, which must lie within both observer and illuminant coverage. No extrapolation or automatic clipping is applied.
-- The new entry points round XYZ results to four decimal places, with midpoints rounded away from zero. The illuminant's reference luminance over the calculation range must be positive; invalid inputs and numeric overflow throw exceptions.
-- Both `double[]` entry points retain the original 31-point matching functions and summation algorithms for **fast calculations over 400–700 nm at 10 nm intervals**. The reflection entry point now uses illuminant samples derived from the native CIE data.
+- Reflectance percentages may exceed 100. `REFToXYZ(Spectrum, …)` linearly interpolates reflectance and illuminant spectra to 1 nm and sums over the reflectance range. Both the observer and the illuminant must cover this entire range. The illuminant must produce positive reference luminance over it.
+- All `REFToXYZ` and `SPDToXYZ` overloads round XYZ results to four decimal places, with midpoints rounded away from zero.
+- `SPDToXYZ(double[], …)` and `REFToXYZ(double[], …)` retain the original matching functions and summation algorithms for **exactly 31 samples over 400–700 nm at 10 nm intervals**. The reflection entry point uses illuminant samples derived from the native CIE data.
+- Starting with 1.0.5, both array overloads throw `ArgumentNullException` for a null array and `ArgumentOutOfRangeException` for an unknown observer or illuminant. Incorrect lengths, negative or nonfinite samples, and numeric overflow raise `ArgumentException`. Use the wavelength-aware `Spectrum` overloads for other sampling grids.
 - `SPDToXYZ` currently does not resample, multiply by the wavelength interval, or normalize Y. Results depend on the sampling interval and do not represent absolute photometric XYZ.
 
 ## Color-space conversions

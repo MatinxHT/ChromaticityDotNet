@@ -41,7 +41,12 @@ namespace ChromaticityDotNet.Model
             long span = (long)spectrum.EndingWavelength - spectrum.StartingWavelength;
             if (span % spectrum.WavelengthInterval != 0 || span / spectrum.WavelengthInterval + 1 != spectrum.Spectrums.Length)
                 throw new ArgumentException("Sample count must match the inclusive wavelength range and interval.", paramName);
-            foreach (double value in spectrum.Spectrums)
+            ValidateSamples(spectrum.Spectrums, paramName);
+        }
+
+        internal static void ValidateSamples(double[] samples, string paramName)
+        {
+            foreach (double value in samples)
                 if (double.IsNaN(value) || double.IsInfinity(value) || value < 0)
                     throw new ArgumentException("Spectral samples must be finite and nonnegative.", paramName);
         }

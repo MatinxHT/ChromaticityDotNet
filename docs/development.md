@@ -16,6 +16,7 @@
 它管理未舍入的坐标投影、色度背景、波长/CCT 图形数据、LCh 几何与背景，以及光谱采样快照。
 主库不依赖 Avalonia 或 OxyPlot；两套适配通过引用主库复用这些数据。
 三个库共用 `src/Directory.Build.props` 中的版本、作者和打包元数据，由 `.github/workflows/dotnet.yml` 通过 NuGet Trusted Publishing 同步发布，并附加到同一个 GitHub Release。
+从 1.0.5 起，`<Version>` 使用 `主版本.次版本.补丁版本` 三段格式。`ChromaticityDotNetCore.Version` 和浏览器工具箱显示程序集版本的前三段，程序集元数据中的第四段为 0。
 
 主包与 OxyPlot 包支持 `netstandard2.0` 和 `net10.0`；Avalonia 包支持 `net8.0` 和 `net10.0`。
 Avalonia 12.1.2 本身要求 .NET 8 或更高版本，无法用于 `netstandard2.0` 项目；与 UI 无关的绘图数据和几何仍在主包中。

@@ -35,7 +35,9 @@ namespace ChromaticityDotNet.Controller
         /// </summary>
         /// <param name="illuminant">Standard illuminant type</param>
         /// <param name="observer">Standard observer degree</param>
-        /// <returns>StandardWhitePoint in choosen illuminant and observer </returns>
+        /// <returns>An independent copy of the unrounded XYZ reference white.</returns>
+        /// <remarks>For compatibility, this overload falls back to D65 for an unknown illuminant
+        /// and to the 10° observer for an unknown observer.</remarks>
         public static CIEXYZ GetStandardWhitePoint(Standardilluminant illuminant, StandardObserver observer)
         {
             IStandardilluminant data = GetStandardilluminantdata(illuminant);

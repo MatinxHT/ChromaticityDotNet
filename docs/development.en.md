@@ -8,6 +8,7 @@ The three libraries are under `src/`: `ChromaticityDotNet`,
 [`ChromaticityDotNet.OxyplotDiagram`](../src/ChromaticityDotNet.OxyplotDiagram/README.md), and
 [`ChromaticityDotNet.AvaloniaDiagram`](../src/ChromaticityDotNet.AvaloniaDiagram/README.md).
 Version and package metadata are shared through `src/Directory.Build.props`.
+Starting with 1.0.5, use `major.minor.patch` for `<Version>`. Both `ChromaticityDotNetCore.Version` and the browser tools display the first three components of the assembly version. The revision in assembly metadata is zero.
 
 **`ChromaticityDotNet.Diagrams` is a namespace in the main package**, not a separate
 project or package. It contains full-precision projections, backgrounds,

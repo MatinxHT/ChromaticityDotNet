@@ -1,20 +1,9 @@
-﻿using System.Reflection;
-
-namespace ChromaticityDotNet
+﻿namespace ChromaticityDotNet
 {
-    /// <summary>
-    /// Information of this DLL
+    /// <summary>Information about the calculation library.</summary>
     public class ChromaticityDotNetCore
     {
-        /// <summary>
-        /// DLL Version
-        /// </summary>
-        public static string Version = GetCoreVersion();
-
-        private static string GetCoreVersion()
-        {
-            return Assembly.GetExecutingAssembly().GetName().Version.ToString();
-        }
-
-    } 
+        /// <summary>Package version in major.minor.patch format.</summary>
+        public static string Version = typeof(ChromaticityDotNetCore).Assembly.GetName().Version!.ToString(3);
+    }
 }
